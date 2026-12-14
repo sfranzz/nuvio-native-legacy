@@ -47,8 +47,14 @@ jobs:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
           TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
           TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+          NUVIO_SUPABASE_URL: ${{ secrets.NUVIO_SUPABASE_URL }}
+          NUVIO_SUPABASE_ANON_KEY: ${{ secrets.NUVIO_SUPABASE_ANON_KEY }}
+          TV_LOGIN_WEB_BASE_URL: ${{ secrets.TV_LOGIN_WEB_BASE_URL }}
         run: |
           : > local.properties
+          for k in NUVIO_SUPABASE_URL NUVIO_SUPABASE_ANON_KEY TV_LOGIN_WEB_BASE_URL; do
+            v="${!k}"; [ -z "$v" ] || echo "$k=$v" >> local.properties
+          done
           [ -z "$TMDB_API_KEY" ]        || echo "TMDB_API_KEY=$TMDB_API_KEY" >> local.properties
           [ -z "$TRAKT_CLIENT_ID" ]     || echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID" >> local.properties
           [ -z "$TRAKT_CLIENT_SECRET" ] || echo "TRAKT_CLIENT_SECRET=$TRAKT_CLIENT_SECRET" >> local.properties
