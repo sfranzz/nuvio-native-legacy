@@ -53,6 +53,22 @@ jobs:
           [ -z "$TRAKT_CLIENT_ID" ]     || echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID" >> local.properties
           [ -z "$TRAKT_CLIENT_SECRET" ] || echo "TRAKT_CLIENT_SECRET=$TRAKT_CLIENT_SECRET" >> local.properties
 
+      # Maven Central renvoie souvent 429 aux machines GitHub : on prend l'AAR
+      # par un miroir, avec pauses. ffmpeg-android.sh verifie son SHA-256.
+      - name: AAR media3-ffmpeg (miroirs)
+        run: |
+          d=~/.cache/nuvio-android/src; f="$d/media3-ffmpeg-decoder-1.8.0+1.aar"
+          mkdir -p "$d"; [ -f "$f" ] && exit 0
+          p='org/jellyfin/media3/media3-ffmpeg-decoder/1.8.0%2B1/media3-ffmpeg-decoder-1.8.0%2B1.aar'
+          for i in 1 2 3 4; do
+            for base in https://maven-central.storage-download.googleapis.com/maven2 \
+                        https://repo1.maven.org/maven2 https://repo.maven.apache.org/maven2; do
+              curl -fsSL "$base/$p" -o "$f.part" && mv "$f.part" "$f" && { echo "ok: $base"; exit 0; }
+            done
+            sleep $((i * 30))
+          done
+          echo "AAR introuvable" >&2; exit 1
+
       - name: Bibliotheques natives (curl, libjpeg, libwebp)
         run: bash tools/android/deps.sh
 
