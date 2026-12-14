@@ -1,0 +1,66 @@
+# TEST ONLY (fork sfranzz): builds a debug APK to try the branch on a device.
+# Not part of the pull request.
+name: APK de test (debug)
+
+on:
+  push:
+    branches: [fix/episodes-240]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    env:
+      NUVIO_P2P_MOTOR: none        # moteur P2P absent du depot
+      NUVIO_RUST_MKVCORE: "0"      # noyau MKV en C (alternative supportee)
+      NUVIO_SEM_CURL: ""
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Outils systeme
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg ninja-build
+
+      - name: SDK Android (plateforme 35, NDK 27.2, CMake 3.22.1)
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" >/dev/null
+
+      - name: Cache des dependances natives et de Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/nuvio-android
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: nuvio-android-${{ hashFiles('tools/android/*.sh', 'tools/android.sh', 'android/**/*.kts') }}
+          restore-keys: nuvio-android-
+
+      - name: Cles d'API (secrets facultatifs)
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TRAKT_CLIENT_ID: ${{ secrets.TRAKT_CLIENT_ID }}
+          TRAKT_CLIENT_SECRET: ${{ secrets.TRAKT_CLIENT_SECRET }}
+        run: |
+          : > local.properties
+          [ -z "$TMDB_API_KEY" ]        || echo "TMDB_API_KEY=$TMDB_API_KEY" >> local.properties
+          [ -z "$TRAKT_CLIENT_ID" ]     || echo "TRAKT_CLIENT_ID=$TRAKT_CLIENT_ID" >> local.properties
+          [ -z "$TRAKT_CLIENT_SECRET" ] || echo "TRAKT_CLIENT_SECRET=$TRAKT_CLIENT_SECRET" >> local.properties
+
+      - name: Bibliotheques natives (curl, libjpeg, libwebp)
+        run: bash tools/android/deps.sh
+
+      - name: APK debug
+        run: bash tools/android.sh --debug-only
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nuvio-apk-debug
+          path: build/android/Nuvio-*-android-debug.apk
+          retention-days: 14
