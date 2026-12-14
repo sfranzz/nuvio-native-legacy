@@ -69,6 +69,24 @@ jobs:
           done
           echo "AAR introuvable" >&2; exit 1
 
+      # Meme probleme pour Gradle : mavenCentral() pointe vers le miroir Google.
+      - name: Gradle via le miroir de Maven Central
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/miroir-central.gradle <<'G'
+          def miroir = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def rediriger = { repos ->
+            repos.withType(MavenArtifactRepository).configureEach { r ->
+              if (r.url.toString().startsWith('https://repo.maven.apache.org')) r.url = miroir
+            }
+          }
+          settingsEvaluated { s ->
+            rediriger(s.pluginManagement.repositories)
+            rediriger(s.dependencyResolutionManagement.repositories)
+          }
+          allprojects { rediriger(buildscript.repositories); rediriger(repositories) }
+          G
+
       - name: Bibliotheques natives (curl, libjpeg, libwebp)
         run: bash tools/android/deps.sh
 
